@@ -1,0 +1,43 @@
+name: build-windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.3.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+      - name: Build one-file exe
+        run: |
+          Set-Content -Path winget_launcher.py -Value @'
+          import sys
+          from lcdiff.cli import main
+          if __name__ == "__main__":
+              sys.exit(main())
+          '@
+          pyinstaller --onefile --name lcdiff winget_launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - help
+        run: |
+          .\dist\lcdiff.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - tiny real run
+        run: |
+          .\dist\lcdiff.exe observe --har examples\real_world\traffic.har --out smoke-baseline.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path smoke-baseline.json)) { throw "smoke-baseline.json not produced" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: living-contract-diff-exe
+          path: dist/lcdiff.exe
