@@ -19,10 +19,12 @@ APIs drift: the spec says one thing, the server does another, and nobody notices
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/living-contract-diff
+pip install living-contract-diff
 # or, isolated, with pipx:
 pipx install git+https://github.com/RakTikoo/living-contract-diff
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/living-contract-diff`
 
 With uv:
 

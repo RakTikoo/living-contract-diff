@@ -21,10 +21,12 @@ from a HAR or a spec is ever executed.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/living-contract-diff
+pip install living-contract-diff
 # or, isolated, with pipx:
 pipx install git+https://github.com/RakTikoo/living-contract-diff
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/living-contract-diff`
 
 With uv:
 
