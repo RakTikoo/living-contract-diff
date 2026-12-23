@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check your OpenAPI spec against real traffic — living-contract-diff by RakTikoo</title>
+<meta name="description" content="How to diff an OpenAPI spec against what an API actually returns with living-contract-diff by RakTikoo: observe a statistics-only baseline from a HAR file, diff it against the spec, and record accepted drift in a ledger. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to check your OpenAPI spec against real traffic</h1>
+
+<p>The drift problem is not what your spec says — it is what your
+server actually does. This page is the procedure with
+<a href="https://github.com/RakTikoo/living-contract-diff">living-contract-diff
+by RakTikoo</a> as the worked example: record a compact,
+statistics-only baseline from a HAR file, then compare it with your
+declared OpenAPI 3.x contract. Static analysis only — nothing from a
+HAR or a spec is ever executed.</p>
+
+<h2>1. Install living-contract-diff</h2>
+
+<pre><code>pip install living-contract-diff</code></pre>
+
+<p>(Pure stdlib Python, 3.9+, no dependencies.
+<code>python3 -m lcdiff</code> does exactly the same thing as the
+<code>lcdiff</code> command.)</p>
+
+<h2>2. Observe a baseline from recorded traffic</h2>
+
+<pre><code># 1. Record traffic (browser dev-tools / proxy export) as traffic.har, then:
+python3 -m lcdiff observe --har traffic.har --out baseline.json</code></pre>
+
+<p>Inference is per endpoint (method + path template) and per exact
+status code within 2xx, per JSON field — recursive, including objects
+inside arrays: presence count + rate, type union (<code>integer</code>
+vs <code>number</code> distinguished), nullability, capped enum
+candidates, and format hints. The baseline is a versioned JSON file —
+diffable in git and reviewable in PRs. It stores statistics only,
+never payload values, apart from candidate values for genuinely
+low-cardinality fields (≤20 distinct values); above that cap all
+candidates are dropped.</p>
+
+<h2>3. Diff the baseline against your spec</h2>
+
+<pre><code># 2. Diff the baseline against your spec (JSON or YAML; the format is
+#    chosen by extension — .json/.yaml/.yml — or sniffed from content):
+python3 -m lcdiff diff --baseline baseline.json --spec openapi.json
+python3 -m lcdiff diff --baseline baseline.json --spec openapi.yaml
+echo $?   # 1 if breaking drift
+
+# Machine-readable report (findings + not_observed + endpoint_samples):
+python3 -m lcdiff diff --baseline baseline.json --spec openapi.json --format json</code></pre>
+
+<p>Sample output, from <code>examples/real_world/</code> in the
+repository, a real local capture; note the sample-size guard at work
+— the capture has only 3 product responses, so the one deliberate
+drift is a warning:</p>
+
+<pre><code>Living Contract Diff
+====================
+Endpoint sample sizes (JSON responses per status):
+  GET /health  200: 1
+  GET /products/{id}  200: 3
+[WARNING] REQUIRED_MISSING  GET /products/{id}  field=sku
+    evidence: {'present_count': 0, 'parent_count': 3, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 3 parent instance(s)', 'low_sample': True, 'sample_size': 3}
+Summary: 1 finding(s), 0 breaking, 1 warning</code></pre>
+
+<p>Spec endpoints and statuses with no observed traffic are listed
+as <strong>not observed</strong> — not diffed, no fabricated
+findings, no exit-code effect. Useful options from the README:</p>
+
+<pre><code># Options:
+#   --required-threshold 0.95   presence threshold for REQUIRED_MISSING (0 &lt; x &lt;= 1)
+#   --ignore-endpoint 'GET /health' --ignore-endpoint '*/metrics'
+#                                exclude endpoints by glob (repeatable; matched
+#                                against "METHOD /path" and the path template)
+#   --ledger ledger.json         accepted-drift ledger (see below)</code></pre>
+
+<table>
+  <tr><th>Exit code</th><th>Meaning</th></tr>
+  <tr><td>0</td><td>No breaking drift</td></tr>
+  <tr><td>1</td><td>Breaking drift found</td></tr>
+  <tr><td>2</td><td>Usage/tool error — an unreadable, malformed, truncated or structurally invalid input always exits 2 with an explicit <code>error: …</code> message, never a traceback and never a clean report</td></tr>
+</table>
+
+<h2>4. Accept drift you have decided to live with</h2>
+
+<p>Some drift is real but tolerated. Record it in an accepted-drift
+ledger instead of letting it fail every CI run:</p>
+
+<pre><code># 1. Run a diff and save the JSON report
+python3 -m lcdiff diff --baseline baseline.json --spec openapi.json \
+    --format json --out report.json
+# 2. Accept everything in that report, with a reason (review first!)
+python3 -m lcdiff accept --report report.json \
+    --reason "reviewed: zip has been optional in practice since 2025" \
+    --out ledger.json
+# 3. Future diffs suppress accepted findings (both diff modes)
+python3 -m lcdiff diff --baseline baseline.json --spec openapi.json \
+    --ledger ledger.json</code></pre>
+
+<p>A finding is accepted only when its (endpoint, code, field)
+identity matches a ledger entry exactly — never evidence. Accepted
+findings are still printed, in their own section with their reasons,
+and never affect the exit code; new drift on the same endpoint is
+reported loudly as usual. There is also a bonus mode:
+<code>diff-baseline</code> compares two baselines with the same
+finding codes.</p>
+
+<pre><code>python3 -m lcdiff diff-baseline --old baseline.old.json --new baseline.json</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>No live proxy or traffic interception in v0, no request-body
+inference, no GraphQL/gRPC, and local <code>$ref</code>s only. The
+privacy heuristics reduce but do not eliminate residual risk: a
+short secret in a low-cardinality, innocuously-named field will be
+stored, so treat baselines as internal artefacts for sensitive
+traffic. Sparse <code>?fields=</code> fieldsets cannot be detected
+from a HAR. The full limits list is on the
+<a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/living-contract-diff">repository</a>;
+the test numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/living-contract-diff">living-contract-diff by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results — living-contract-diff by RakTikoo</title>
+<meta name="description" content="living-contract-diff's own numbers, taken from the repository README on 2026-12-22: 241 tests — 32 original, 67 fix-pass regressions, 73 YAML tests, 61 YAML fix-pass regressions and 8 ledger tests; version 0.3.1.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Measured results</h1>
+
+<p>These are living-contract-diff's own numbers, taken from the
+<a href="https://github.com/RakTikoo/living-contract-diff">repository</a>
+README on 2026-12-22. The version the README's GitHub Action link
+points to is 0.3.1.</p>
+
+<h2>The test suite</h2>
+
+<table>
+  <tr><th>Measure</th><th>Count</th></tr>
+  <tr><td>Tests, total</td><td>241</td></tr>
+  <tr><td>Original tests over the hand-built fixture corpus</td><td>32</td></tr>
+  <tr><td>Fix-pass regression tests (<code>tests/test_fixpass.py</code>)</td><td>67</td></tr>
+  <tr><td>YAML tests (<code>tests/test_yaml.py</code>)</td><td>73</td></tr>
+  <tr><td>YAML fix-pass regression tests (<code>tests/test_yaml_fixpass.py</code>)</td><td>61</td></tr>
+  <tr><td>Accepted-drift ledger tests (<code>tests/test_ledger.py</code>)</td><td>8</td></tr>
+</table>
+
+<pre><code>$ python3 run_tests.py        # or: python3 -m unittest discover -s tests</code></pre>
+
+<p>Per the README, the original 32 run over a hand-built fixture
+corpus (clean API, one planted fault per fixture — each finding type
+twice, in nested-object and array-item shapes — sparse fields,
+integer/float discipline, canary privacy, enum cap, 204/empty/non-JSON,
+<code>$ref</code>/<code>allOf</code>, malformed inputs). The 67
+fix-pass tests cover every adversarial-review finding. The YAML
+tests include an equivalence corpus — every JSON fixture spec has a
+YAML twin, 14/14 producing typed-identical structures and identical
+CLI reports/exit codes — plus differential fuzz regressions against
+PyYAML, used in tests only as an oracle. Measured results and the
+fix-pass before/after are in the repository's ANALYSIS.md.</p>
+
+<h2>The worked example</h2>
+
+<p>The README's real-world example (<code>examples/real_world/</code>,
+a real local capture) produces exactly 1 finding — 0 breaking, 1
+warning: <code>REQUIRED_MISSING</code> for field <code>sku</code> on
+<code>GET /products/{id}</code>, downgraded to warning by the
+sample-size guard because the capture has only 3 product responses.
+The library example in the README summarises the same run as
+<code>{'total': 1, 'breaking': 0, 'warning': 1}</code>.</p>
+
+<h2>What is not measured</h2>
+
+<ul>
+  <li><strong>No accuracy rate against other tools is claimed.</strong> The README reports the project's own test corpus and its worked example, not a benchmark against other contract-testing tools.</li>
+  <li><strong>The fixture corpus is the project's own.</strong> It is hand-built with one planted fault per fixture, designed so each finding type is exercised; it is not an independent evaluation on third-party APIs.</li>
+  <li><strong>One cost is stated, as a warning.</strong> The README notes <code>$ref</code> fan-out cost: a synthetic 500×500-ref spec materialises ~250k fields and takes ~4 s — presented there as a limitation of heavily cross-referenced specs, not as a performance result.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/living-contract-diff">living-contract-diff by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
