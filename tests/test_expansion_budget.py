@@ -151,6 +151,14 @@ class ExpansionBudgetCap(unittest.TestCase):
             openapi.spec_endpoints(spec)
         self.assertIn(str(openapi.MAX_RESOLVED_FIELDS), str(ctx.exception))
 
+    def test_yaml_and_json_under_cap_resolve_equivalently(self):
+        jpath = _write_json(_fanout_doc(4, 3))
+        ypath = _write(_fanout_yaml(4, 3), ".openapi.yaml")
+        json_endpoints = openapi.spec_endpoints(openapi.load_spec(jpath))
+        yaml_endpoints = openapi.spec_endpoints(openapi.load_spec(ypath))
+        self.assertEqual(json_endpoints, yaml_endpoints)
+        self.assertIn("root.p3.p3.p3", json_endpoints[("GET", "/fan")]["200"])
+
     def test_flat_schema_with_many_fields_counts(self):
         schema = {"type": "object", "properties": {
             "f%d" % i: {"type": "string"} for i in range(
