@@ -44,8 +44,35 @@ from .yamlmini import YamlMiniError
 from .yamlmini import loads as _yaml_loads
 
 MAX_SCHEMA_DEPTH = 24
+MAX_RESOLVED_FIELDS = 50_000
 _METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 _VERSION_RE = re.compile(r"^3\.\d+(\.\d+)?$")
+
+
+class ExpansionBudget:
+    """Shared work budget for one spec's $ref resolution.
+
+    Cross-referenced schemas expand multiplicatively: every $ref is
+    inlined, and a spec that references a 500-field schema 500 times
+    materialises 250k fields. resolve_schema and documented_fields both
+    draw from the same budget object, so the JSON and YAML paths enforce
+    the same limit (CONTRIBUTING rule 5), and exceeding it becomes a
+    named error instead of minutes of silent work.
+    """
+
+    __slots__ = ("limit", "used")
+
+    def __init__(self, limit=MAX_RESOLVED_FIELDS):
+        self.limit = limit
+        self.used = 0
+
+    def spend(self, amount=1):
+        self.used += amount
+        if self.used > self.limit:
+            raise IncompleteInputError(
+                f"spec expands to more than the maximum of {self.limit} "
+                f"resolved fields while inlining $refs; reduce the "
+                f"cross-referencing or split the specification")
 
 
 def _sniff_format(text):
@@ -131,15 +158,20 @@ def _resolve_pointer(spec, ref):
     return node
 
 
-def resolve_schema(spec, schema, seen_refs=(), depth=0, _memo=None):
+def resolve_schema(spec, schema, seen_refs=(), depth=0, _memo=None, _budget=None):
     """Return a schema dict with local $refs inlined and simple allOf merged.
 
     A $ref already in the current ancestry resolves to a shallow
     {type: object} placeholder, so recursive (including branching
-    recursive) schemas terminate immediately (B3).
+    recursive) schemas terminate immediately (B3). Every node inlined
+    here spends from _budget, so a spec whose $refs expand without bound
+    fails with IncompleteInputError (CLI exit 2) instead of stalling.
     """
     if _memo is None:
         _memo = {}
+    if _budget is None:
+        _budget = ExpansionBudget()
+    _budget.spend()
     if depth > MAX_SCHEMA_DEPTH or not isinstance(schema, dict):
         return {"type": "object"}
     schema = copy.deepcopy(schema)
@@ -156,30 +188,36 @@ def resolve_schema(spec, schema, seen_refs=(), depth=0, _memo=None):
                 base = copy.deepcopy(_memo[memo_key])
             else:
                 base = resolve_schema(spec, _resolve_pointer(spec, ref),
-                                      seen_refs + (ref,), depth + 1, _memo)
+                                      seen_refs + (ref,), depth + 1, _memo,
+                                      _budget)
                 _memo[memo_key] = copy.deepcopy(base)
         base.update(siblings)
         schema = base
     if "allOf" in schema and isinstance(schema["allOf"], list):
         merged = {"type": "object", "properties": {}, "required": []}
         for part in schema["allOf"]:
-            rp = resolve_schema(spec, part, seen_refs, depth + 1, _memo)
+            rp = resolve_schema(spec, part, seen_refs, depth + 1, _memo, _budget)
             _merge_into(merged, rp)
         rest = {k: v for k, v in schema.items() if k != "allOf"}
         if rest:
-            _merge_into(merged, resolve_schema(spec, rest, seen_refs, depth + 1, _memo))
+            _merge_into(merged, resolve_schema(spec, rest, seen_refs, depth + 1,
+                                               _memo, _budget))
         schema = merged
     if isinstance(schema.get("properties"), dict):
         for k, v in schema["properties"].items():
-            schema["properties"][k] = resolve_schema(spec, v, seen_refs, depth + 1, _memo)
+            schema["properties"][k] = resolve_schema(spec, v, seen_refs, depth + 1,
+                                                     _memo, _budget)
     if isinstance(schema.get("items"), dict):
-        schema["items"] = resolve_schema(spec, schema["items"], seen_refs, depth + 1, _memo)
+        schema["items"] = resolve_schema(spec, schema["items"], seen_refs, depth + 1,
+                                         _memo, _budget)
     if isinstance(schema.get("additionalProperties"), dict):
         schema["additionalProperties"] = resolve_schema(
-            spec, schema["additionalProperties"], seen_refs, depth + 1, _memo)
+            spec, schema["additionalProperties"], seen_refs, depth + 1, _memo,
+            _budget)
     for kw in ("oneOf", "anyOf"):
         if isinstance(schema.get(kw), list):
-            schema[kw] = [resolve_schema(spec, v, seen_refs, depth + 1, _memo)
+            schema[kw] = [resolve_schema(spec, v, seen_refs, depth + 1, _memo,
+                                         _budget)
                           if isinstance(v, dict) else v for v in schema[kw]]
     return schema
 
@@ -272,20 +310,28 @@ def _new_doc(schema):
             "required": False, "ap_allowed": ap_allowed, "ap_free": ap_free}
 
 
-def documented_fields(spec, schema, path="", out=None, depth=0):
-    """Flatten a (resolved) response schema into {field_path: doc}."""
+def documented_fields(spec, schema, path="", out=None, depth=0, _budget=None):
+    """Flatten a (resolved) response schema into {field_path: doc}.
+
+    Every recorded field path spends from _budget (shared with
+    resolve_schema), so a spec that flattens into an unreasonable number
+    of fields fails with the same named error.
+    """
     if out is None:
         out = {}
+    if _budget is None:
+        _budget = ExpansionBudget()
     if depth > MAX_SCHEMA_DEPTH or not isinstance(schema, dict):
         return out
     if path not in out:
         out[path] = _new_doc(schema)
+        _budget.spend()
     types, _nullable = schema_types(schema)
     # C5: oneOf/anyOf union approximation.
     for kw in ("oneOf", "anyOf"):
         variants = schema.get(kw)
         if isinstance(variants, list) and variants:
-            _union_variants(spec, variants, path, out, depth)
+            _union_variants(spec, variants, path, out, depth, _budget)
     if "object" in types or isinstance(schema.get("properties"), dict):
         props = schema.get("properties") or {}
         required = set(schema.get("required") or [])
@@ -293,27 +339,28 @@ def documented_fields(spec, schema, path="", out=None, depth=0):
             if not isinstance(sub, dict):
                 continue
             child = f"{path}.{name}" if path else name
-            documented_fields(spec, sub, child, out, depth + 1)
+            documented_fields(spec, sub, child, out, depth + 1, _budget)
             if child in out:
                 out[child]["required"] = name in required
         ap = schema.get("additionalProperties")
         if isinstance(ap, dict):
             # C3: map values are documented under a ".*" wildcard segment.
-            documented_fields(spec, ap, f"{path}.*" if path else "*", out, depth + 1)
+            documented_fields(spec, ap, f"{path}.*" if path else "*", out,
+                              depth + 1, _budget)
     if "array" in types or isinstance(schema.get("items"), dict):
         items = schema.get("items")
         if isinstance(items, dict):
-            documented_fields(spec, items, path + "[]", out, depth + 1)
+            documented_fields(spec, items, path + "[]", out, depth + 1, _budget)
     return out
 
 
-def _union_variants(spec, variants, path, out, depth):
+def _union_variants(spec, variants, path, out, depth, _budget):
     """Merge variant docs into `out`: union of properties/types; a field is
     required only if required in ALL variants that are objects (C5)."""
     temps = []
     for v in variants:
         if isinstance(v, dict):
-            temps.append(documented_fields(spec, v, path, {}, depth + 1))
+            temps.append(documented_fields(spec, v, path, {}, depth + 1, _budget))
     if not temps:
         return
     all_paths = set()
@@ -372,6 +419,7 @@ def spec_endpoints(spec):
     diffed against the observed group for that same status.
     """
     result = {}
+    budget = ExpansionBudget()
     for raw_path, ops in (spec.get("paths") or {}).items():
         if not isinstance(ops, dict):
             raise IncompleteInputError(f"spec path {raw_path!r}: operations must be an object")
@@ -425,8 +473,8 @@ def spec_endpoints(spec):
                 schema = _json_schema_for_response(resp)
                 if schema is None:
                     continue
-                resolved = resolve_schema(spec, schema)
-                per_status[key] = documented_fields(spec, resolved)
+                resolved = resolve_schema(spec, schema, _budget=budget)
+                per_status[key] = documented_fields(spec, resolved, _budget=budget)
             if per_status:
                 result[(method.upper(), template)] = per_status
     return result

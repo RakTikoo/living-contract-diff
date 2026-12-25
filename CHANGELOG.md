@@ -4,6 +4,16 @@ All notable changes to Living Contract Diff, newest first. Versions are
 tagged on GitHub (`v0.2`, …) and consumers pin them as
 `uses: RakTikoo/living-contract-diff@v0.2`.
 
+## Unreleased
+
+- **`$ref` expansion budget.** Inlining `$ref`s now draws on one budget
+  of 50,000 materialised fields per spec (`lcdiff.openapi.MAX_RESOLVED_FIELDS`),
+  shared by the JSON and YAML paths: `resolve_schema` spends one unit per
+  inlined node and `documented_fields` one per recorded field path. A
+  pathologically cross-referenced spec fails with a named error and exit
+  2 in well under a second instead of expanding for minutes; a spec just
+  under the cap still resolves unchanged, and no existing report moves.
+
 ## v0.3.1 — 2026-11-20
 
 - **Packaging.** A `pyproject.toml` makes the tool pip-installable
