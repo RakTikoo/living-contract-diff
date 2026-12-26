@@ -93,6 +93,40 @@ class PlantedFaults(unittest.TestCase):
             [(item["endpoint"], item["status"]) for item in report["not_observed"]],
             [("POST /jobs", "200")])
 
+    def test_mixed_shape_merged_presence(self):
+        # Corpus-only "before" picture for a field path reused under two
+        # parent shapes (README Limitations). The tool currently records
+        # two separate field paths, detail.code (object parents, 3/3) and
+        # detail[].code (array-item parents, 6/6), rather than merging them
+        # into one entry; the report below is recorded exactly as produced.
+        name = "mixed_shape"
+        docs = openapi.spec_endpoints(openapi.load_spec(
+            os.path.join(FX, name + ".openapi.json")))
+        baseline = baseline_for(name)
+        fields = baseline["endpoints"]["GET /things"]["status_groups"]["200"]["fields"]
+        self.assertEqual(fields["detail.code"]["present_count"], 3)
+        self.assertEqual(fields["detail.code"]["parent_count"], 3)
+        self.assertEqual(fields["detail[].code"]["present_count"], 6)
+        self.assertEqual(fields["detail[].code"]["parent_count"], 6)
+        report = diff_mod.diff_report(baseline, docs)
+        self.assertEqual(report, {
+            "findings": [
+                {"code": "TYPE_MISMATCH", "severity": "breaking",
+                 "endpoint": "GET /things", "field": "detail",
+                 "evidence": {"observed_types": ["array", "object"],
+                              "mismatched_type_counts": {"array": 3},
+                              "spec_types": ["object"],
+                              "spec_nullable": False}},
+                {"code": "UNDOCUMENTED_FIELD", "severity": "warning",
+                 "endpoint": "GET /things", "field": "detail[].code",
+                 "evidence": {"present_count": 6, "parent_count": 6,
+                              "presence_rate": 1.0,
+                              "types": ["integer"], "status": "200"}},
+            ],
+            "not_observed": [],
+            "endpoint_samples": {"GET /things": {"200": 6}},
+        })
+
     def test_type_mismatch_top_level(self):
         findings, _ = findings_for("fault_type_top")
         self.assertEqual(codes(findings), [("TYPE_MISMATCH", "id")])
