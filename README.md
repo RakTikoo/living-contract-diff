@@ -51,10 +51,10 @@ Living Contract Diff
 ====================
 Endpoint sample sizes (JSON responses per status):
   GET /health  200: 1
-  GET /products/{id}  200: 3
-[WARNING] REQUIRED_MISSING  GET /products/{id}  field=sku
+  GET /products/{id}  200: 5
+[BREAKING] REQUIRED_MISSING  GET /products/{id}  field=sku
 
-Summary: 1 finding(s), 0 breaking, 1 warning
+Summary: 1 finding(s), 1 breaking, 0 warning
 ```
 
 The baseline stores statistics only — never payload values. How that
@@ -152,7 +152,7 @@ docs = spec_endpoints(spec)
 result = diff_report(baseline, docs)
 
 print(summarise(result["findings"]))
-# {'total': 1, 'breaking': 0, 'warning': 1}
+# {'total': 1, 'breaking': 1, 'warning': 0}
 print(format_text(result["findings"],
                   not_observed=result["not_observed"],
                   endpoint_samples=result["endpoint_samples"]))
@@ -201,17 +201,17 @@ never a silent ignore. `accept` extends an existing ledger with
 `--ledger existing.json`; identities already recorded keep their
 original reason.
 
-Sample output (from `examples/real_world/`, a real local capture; note the sample-size guard at work — the capture has only 3 product responses, so the one deliberate drift is a warning):
+Sample output (from `examples/real_world/`, a real local capture; the capture has 5 product responses, so the sample-size guard does not apply and the one deliberate drift is breaking, exit code 1):
 
 ```
 Living Contract Diff
 ====================
 Endpoint sample sizes (JSON responses per status):
   GET /health  200: 1
-  GET /products/{id}  200: 3
-[WARNING] REQUIRED_MISSING  GET /products/{id}  field=sku
-    evidence: {'present_count': 0, 'parent_count': 3, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 3 parent instance(s)', 'low_sample': True, 'sample_size': 3}
-Summary: 1 finding(s), 0 breaking, 1 warning
+  GET /products/{id}  200: 5
+[BREAKING] REQUIRED_MISSING  GET /products/{id}  field=sku
+    evidence: {'present_count': 0, 'parent_count': 5, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 5 parent instance(s)'}
+Summary: 1 finding(s), 1 breaking, 0 warning
 ```
 
 Robustness: empty bodies, 204s and non-JSON bodies are skipped without crashing; undecodable/invalid bodies *for JSON content types* are an explicit INCOMPLETE error, not a silent skip; huge payloads, unicode and deeply nested JSON (recursion is depth-capped, and recursive `$ref`s — including branching ones — resolve via an ancestry placeholder) are handled; truncated JSON is an explicit error (exit 2). Text reports escape control characters in names, so a hostile field name cannot forge report lines.

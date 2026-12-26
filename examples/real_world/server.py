@@ -17,6 +17,8 @@ PRODUCTS = {
     1: {"id": 1, "name": "Widget", "price": 9.99, "currency": "USD", "stock": 12},
     2: {"id": 2, "name": "Gadget", "price": 19.5, "currency": "USD", "stock": 0},
     3: {"id": 3, "name": "Sprocket", "price": 4.25, "currency": "EUR", "stock": 7},
+    4: {"id": 4, "name": "Flange", "price": 12.0, "currency": "USD", "stock": 3},
+    5: {"id": 5, "name": "Bearing", "price": 6.75, "currency": "EUR", "stock": 21},
 }
 
 

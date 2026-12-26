@@ -16,7 +16,8 @@ import urllib.error
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = 8791
 BASE = f"http://127.0.0.1:{PORT}"
-PATHS = ["/products/1", "/products/2", "/products/3", "/health", "/products/99"]
+PATHS = ["/products/1", "/products/2", "/products/3", "/products/4", "/products/5",
+         "/health", "/products/99"]
 
 
 def main():

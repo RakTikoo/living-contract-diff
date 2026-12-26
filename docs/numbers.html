@@ -56,12 +56,12 @@ fix-pass before/after are in the repository's ANALYSIS.md.</p>
 <h2>The worked example</h2>
 
 <p>The README's real-world example (<code>examples/real_world/</code>,
-a real local capture) produces exactly 1 finding — 0 breaking, 1
+a real local capture) produces exactly 1 finding — 1 breaking, 0
 warning: <code>REQUIRED_MISSING</code> for field <code>sku</code> on
-<code>GET /products/{id}</code>, downgraded to warning by the
-sample-size guard because the capture has only 3 product responses.
-The library example in the README summarises the same run as
-<code>{'total': 1, 'breaking': 0, 'warning': 1}</code>.</p>
+<code>GET /products/{id}</code>, at breaking severity because the
+capture has 5 product responses (exit 1). The library example in the
+README summarises the same run as
+<code>{'total': 1, 'breaking': 1, 'warning': 0}</code>.</p>
 
 <h2>What is not measured</h2>
 
