@@ -62,18 +62,18 @@
       "path_template": "/products/{id}",
       "status_groups": {
         "200": {
-          "response_count": 3,
-          "json_response_count": 3,
+          "response_count": 5,
+          "json_response_count": 5,
           "fields": {
             "": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "object"
               ],
               "type_counts": {
-                "object": 3
+                "object": 5
               },
               "nullable": false,
               "enum_candidates": [],
@@ -86,14 +86,14 @@
               "items_observed": 0
             },
             "currency": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "string"
               ],
               "type_counts": {
-                "string": 3
+                "string": 5
               },
               "nullable": false,
               "enum_candidates": [
@@ -109,20 +109,22 @@
               "items_observed": 0
             },
             "id": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "integer"
               ],
               "type_counts": {
-                "integer": 3
+                "integer": 5
               },
               "nullable": false,
               "enum_candidates": [
                 1,
                 2,
-                3
+                3,
+                4,
+                5
               ],
               "enum_open": false,
               "format_hints": [],
@@ -133,17 +135,19 @@
               "items_observed": 0
             },
             "name": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "string"
               ],
               "type_counts": {
-                "string": 3
+                "string": 5
               },
               "nullable": false,
               "enum_candidates": [
+                "Bearing",
+                "Flange",
                 "Gadget",
                 "Sprocket",
                 "Widget"
@@ -157,19 +161,21 @@
               "items_observed": 0
             },
             "price": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "number"
               ],
               "type_counts": {
-                "number": 3
+                "number": 5
               },
               "nullable": false,
               "enum_candidates": [
+                12.0,
                 19.5,
                 4.25,
+                6.75,
                 9.99
               ],
               "enum_open": false,
@@ -181,19 +187,21 @@
               "items_observed": 0
             },
             "stock": {
-              "present_count": 3,
-              "parent_count": 3,
+              "present_count": 5,
+              "parent_count": 5,
               "presence_rate": 1.0,
               "types": [
                 "integer"
               ],
               "type_counts": {
-                "integer": 3
+                "integer": 5
               },
               "nullable": false,
               "enum_candidates": [
                 0,
                 12,
+                21,
+                3,
                 7
               ],
               "enum_open": false,

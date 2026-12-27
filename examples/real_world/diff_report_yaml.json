@@ -3,33 +3,33 @@
   "findings": [
     {
       "code": "REQUIRED_MISSING",
-      "severity": "warning",
+      "severity": "breaking",
       "endpoint": "GET /products/{id}",
       "field": "sku",
       "evidence": {
         "present_count": 0,
-        "parent_count": 3,
+        "parent_count": 5,
         "presence_rate": 0.0,
         "threshold": 0.99,
         "status": "200",
-        "note": "never observed in 3 parent instance(s)",
-        "low_sample": true,
-        "sample_size": 3
+        "note": "never observed in 5 parent instance(s)"
       }
     }
   ],
+  "accepted": [],
   "not_observed": [],
   "endpoint_samples": {
     "GET /health": {
       "200": 1
     },
     "GET /products/{id}": {
-      "200": 3
+      "200": 5
     }
   },
   "summary": {
     "total": 1,
-    "breaking": 0,
-    "warning": 1
+    "breaking": 1,
+    "warning": 0,
+    "accepted": 0
   }
 }

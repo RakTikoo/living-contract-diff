@@ -65,18 +65,18 @@ echo $?   # 1 if breaking drift
 python3 -m lcdiff diff --baseline baseline.json --spec openapi.json --format json</code></pre>
 
 <p>Sample output, from <code>examples/real_world/</code> in the
-repository, a real local capture; note the sample-size guard at work
-— the capture has only 3 product responses, so the one deliberate
-drift is a warning:</p>
+repository, a real local capture; it has 5 product responses, so the
+sample-size guard does not apply and the one deliberate drift is
+breaking (exit 1):</p>
 
 <pre><code>Living Contract Diff
 ====================
 Endpoint sample sizes (JSON responses per status):
   GET /health  200: 1
-  GET /products/{id}  200: 3
-[WARNING] REQUIRED_MISSING  GET /products/{id}  field=sku
-    evidence: {'present_count': 0, 'parent_count': 3, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 3 parent instance(s)', 'low_sample': True, 'sample_size': 3}
-Summary: 1 finding(s), 0 breaking, 1 warning</code></pre>
+  GET /products/{id}  200: 5
+[BREAKING] REQUIRED_MISSING  GET /products/{id}  field=sku
+    evidence: {'present_count': 0, 'parent_count': 5, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 5 parent instance(s)'}
+Summary: 1 finding(s), 1 breaking, 0 warning</code></pre>
 
 <p>Spec endpoints and statuses with no observed traffic are listed
 as <strong>not observed</strong> — not diffed, no fabricated
