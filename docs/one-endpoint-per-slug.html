@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One endpoint per slug in the baseline — living-contract-diff by RakTikoo</title>
+<meta name="description" content="Record traffic for a blog or a user API and the baseline fills with one endpoint per article slug and per username — GET /articles/my-post, GET /articles/second-post, GET /users/alice — each with a sample size of 1. living-contract-diff stores word-like segments verbatim on purpose, and reunites them with the spec's templated endpoint at diff time. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>One endpoint per slug in the baseline</h1>
+
+<p>You record real traffic for an API with human-readable URLs — a
+blog, a user service — and observe a baseline. Instead of one
+endpoint for the article route, the baseline holds one endpoint per
+article: <code>GET /articles/my-post</code>,
+<code>GET /articles/second-post</code>,
+<code>GET /articles/third-post</code>, and one per username,
+<code>GET /users/alice</code>, <code>GET /users/bob</code>. Every
+one has a sample size of 1, so the baseline is fragmented and every
+per-endpoint statistic is as thin as it can be.</p>
+
+<p>That is
+<a href="https://github.com/RakTikoo/living-contract-diff">living-contract-diff</a>
+working as designed, and this page shows what happens next. The
+tool collapses path segments it can prove are identifiers —
+numeric, decimal, UUID or token-like segments become
+<code>{id}</code> — but a word-like segment such as a slug or a
+username is stored verbatim, because from traffic alone
+<code>my-post</code> could be a literal route segment. The reunion
+happens at diff time, where the spec's templated endpoint is known.</p>
+
+<h2>Install</h2>
+
+<pre><code>pip install living-contract-diff</code></pre>
+
+<p>(Python standard library only — no dependencies.)</p>
+
+<h2>1. Observe: five requests become five endpoints</h2>
+
+<p>The repository ships the fixture
+<code>tests/fixtures/slug_tokens.har</code>: three article reads
+and two user reads, one request each.</p>
+
+<pre><code>$ lcdiff observe --har tests/fixtures/slug_tokens.har --out slug_baseline.json
+observed 5 entries (0 non-JSON skipped) -&gt; 5 endpoint(s)</code></pre>
+
+<p>The baseline's endpoint list, read back from the file the tool
+wrote:</p>
+
+<pre><code>GET /articles/my-post        template: /articles/my-post        responses: 1
+GET /articles/second-post    template: /articles/second-post    responses: 1
+GET /articles/third-post     template: /articles/third-post     responses: 1
+GET /users/alice             template: /users/alice             responses: 1
+GET /users/bob               template: /users/bob               responses: 1</code></pre>
+
+<p>No <code>{id}</code> anywhere — exactly what the corpus test for
+this fixture asserts. A baseline built from a month of blog traffic
+looks the same, only longer: one row per post.</p>
+
+<h2>2. Diff: the spec's template reunites them</h2>
+
+<p>Diff that fragmented baseline against a spec that declares the
+routes the way they were designed —
+<code>/articles/{slug}</code> and <code>/users/{username}</code>,
+each returning the one field the traffic shows:</p>
+
+<pre><code>$ lcdiff diff --baseline slug_baseline.json --spec slug_spec.json
+Living Contract Diff
+====================
+Endpoint sample sizes (JSON responses per status):
+  GET /articles/{id}  200: 3
+  GET /users/{id}  200: 2
+No drift found.
+Summary: 0 finding(s), 0 breaking, 0 warning</code></pre>
+
+<p>Baseline endpoints are matched to spec endpoints
+segment-by-segment — a <code>{param}</code> position in the spec
+matches any single observed segment — and merged before diffing,
+so the three article reads count as one endpoint with 3 responses
+and the two user reads as one with 2. The baseline file itself is
+allowed to stay fragmented; nothing has to be re-recorded.</p>
+
+<p>The merged count is also what the sample-size guard sees. Add a
+required <code>author</code> field to the spec's article schema —
+a field the traffic never returns — and the same diff reports the
+drift as a warning, not a breaking finding, because the merged
+endpoint still has only 3 responses:</p>
+
+<pre><code>$ lcdiff diff --baseline slug_baseline.json --spec slug_spec_drift.json
+Living Contract Diff
+====================
+Endpoint sample sizes (JSON responses per status):
+  GET /articles/{id}  200: 3
+  GET /users/{id}  200: 2
+[WARNING] REQUIRED_MISSING  GET /articles/{id}  field=author
+    evidence: {'present_count': 0, 'parent_count': 3, 'presence_rate': 0.0, 'threshold': 0.99, 'status': '200', 'note': 'never observed in 3 parent instance(s)', 'low_sample': True, 'sample_size': 3}
+Summary: 1 finding(s), 0 breaking, 1 warning</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>Word-like segments are never templated in the baseline — that is
+a deliberate choice, not an oversight, and a baseline from
+slug-heavy traffic will be long. Merging happens only in
+<code>diff</code> (and <code>diff-baseline</code>), against a spec
+that actually declares the templated route; a route missing from
+the spec cannot be merged into anything. Sample sizes still matter
+after merging: findings from an endpoint with fewer than 5 observed
+responses are downgraded to warnings by the sample-size guard, as
+the run above shows — record more traffic before treating a soft
+report as a clean bill. The baseline
+stores statistics only — never payload values — with the one
+designed exception (low-cardinality enum candidates, capped at 20)
+described in the README's privacy section. Traffic input in v0 is
+HAR files only. The full limits list is in the
+<a href="https://github.com/RakTikoo/living-contract-diff">repository
+README</a>; the numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/living-contract-diff">living-contract-diff by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
