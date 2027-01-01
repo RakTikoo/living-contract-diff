@@ -127,6 +127,26 @@ class PlantedFaults(unittest.TestCase):
             "endpoint_samples": {"GET /things": {"200": 6}},
         })
 
+    def test_slug_and_username_segments_stored_verbatim(self):
+        # Corpus-only "before" picture for short slug/username path
+        # segments (README Limitations, token-templating heuristics).
+        # Numeric/UUID/long token-like segments collapse to {id}, but
+        # short pure-letter segments currently do not: each slug and
+        # username is stored verbatim as its own endpoint template,
+        # recorded exactly as produced today.
+        baseline = baseline_for("slug_tokens")
+        self.assertEqual(sorted(baseline["endpoints"]), [
+            "GET /articles/my-post",
+            "GET /articles/second-post",
+            "GET /articles/third-post",
+            "GET /users/alice",
+            "GET /users/bob",
+        ])
+        for endpoint in baseline["endpoints"].values():
+            self.assertNotIn("{id}", endpoint["path_template"])
+            group = endpoint["status_groups"]["200"]
+            self.assertEqual(group["json_response_count"], 1)
+
     def test_type_mismatch_top_level(self):
         findings, _ = findings_for("fault_type_top")
         self.assertEqual(codes(findings), [("TYPE_MISMATCH", "id")])
