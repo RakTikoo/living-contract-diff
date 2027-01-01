@@ -127,7 +127,7 @@ class PlantedFaults(unittest.TestCase):
             "endpoint_samples": {"GET /things": {"200": 6}},
         })
 
-        def test_slug_and_username_segments_stored_verbatim(self):
+    def test_slug_and_username_segments_stored_verbatim(self):
         # Corpus-only "before" picture for short slug/username path
         # segments (README Limitations, token-templating heuristics).
         # Numeric/UUID/long token-like segments collapse to {id}, but
