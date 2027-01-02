@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{if(localStorage.getItem("rk-theme")==="dark"){document.documentElement.dataset.theme="dark"}}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>One endpoint per slug in the baseline — living-contract-diff by RakTikoo</title>
 <meta name="description" content="Record traffic for a blog or a user API and the baseline fills with one endpoint per article slug and per username — GET /articles/my-post, GET /articles/second-post, GET /users/alice — each with a sample size of 1. living-contract-diff stores word-like segments verbatim on purpose, and reunites them with the spec's templated endpoint at diff time. Worked example with real output.">
@@ -16,6 +17,16 @@
   th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
   footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
   a { color: #0b5cad; }
+
+  /* Dark theme — honoured when chosen on the storefront (raktikoo.github.io); this page's own design stays light otherwise. */
+  html[data-theme="dark"]{color-scheme:dark}
+  html[data-theme="dark"] body{background:#0A0E11;color:#C6D2DB}
+  html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4{color:#E9EFF4}
+  html[data-theme="dark"] code{background:#121A20}
+  html[data-theme="dark"] pre{background:#121A20}
+  html[data-theme="dark"] th,html[data-theme="dark"] td{border-color:rgba(233,239,244,.25)}
+  html[data-theme="dark"] footer{border-top-color:rgba(233,239,244,.13);color:#96A5B1}
+  html[data-theme="dark"] a{color:#5ea9e6}
 </style>
 </head>
 <body>
