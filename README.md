@@ -16,6 +16,8 @@ APIs drift: the spec says one thing, the server does another, and nobody notices
 
 **First contribution?** Start with a [good first issue](https://github.com/RakTikoo/living-contract-diff/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
+**Web page:** https://raktikoo.github.io/tools/living-contract-diff/
+
 ## Install
 
 ```bash
